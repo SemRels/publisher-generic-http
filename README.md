@@ -6,7 +6,8 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/SemRels/publisher-generic-http/badge)](https://scorecard.dev/viewer/?uri=github.com/SemRels/publisher-generic-http)
 [![REUSE status](https://api.reuse.software/badge/github.com/SemRels/publisher-generic-http)](https://api.reuse.software/info/github.com/SemRels/publisher-generic-http)
 
-Generic HTTP publisher plugin for semrel. It uploads release artifacts to custom endpoints via HTTP PUT/POST.
+Generic HTTP publisher plugin for semrel. It uploads release artifacts to custom
+endpoints via HTTP PUT/POST.
 
 ## Repository Layout
 
@@ -20,7 +21,16 @@ proto/v1                 Symlink to the SemRel protobuf contract
 
 ## Installation
 
-Published binaries are distributed through releases and synchronized to `registry.semrel.io`.
+```sh
+semrel plugin install @semrel/publisher-generic-http
+```
+
+This installs the binary from the registry and records its checksums in
+`.semrel.lock`. See the [plugin documentation] for configuration, prerequisites,
+and dry-run behavior.
+
+Published binaries are distributed through releases and synchronized to
+`registry.semrel.io`.
 
 ## Development
 
@@ -46,7 +56,10 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passes each entry to the plugin as the environment variable shown in the table, so you can also set that variable directly (for example in your CI environment) instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
+passes each entry to the plugin as the environment variable shown in the table,
+so you can also set that variable directly (for example in your CI environment)
+instead of using `args`.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -64,3 +77,9 @@ Release context:
 | --- | --- |
 | `SEMREL_VERSION` / `SEMREL_NEXT_VERSION` | Required release version. |
 | `SEMREL_DRY_RUN` | Whether semrel is running in dry-run mode. |
+
+## License
+
+Apache-2.0
+
+[plugin documentation]: https://www.semrel.io/plugins/publishers/publisher-generic-http/

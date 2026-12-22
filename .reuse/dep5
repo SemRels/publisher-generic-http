@@ -25,6 +25,7 @@ Files: Taskfile.yml
  .gitignore.template
  .pre-commit-config.yaml
  .github/renovate.json
+ .semrel.yaml
  .github/**/*.yml
  .github/**/*.yaml
  .github/**/*.json
