@@ -10,15 +10,35 @@ import (
 	"strings"
 
 	"github.com/SemRels/publisher-generic-http/internal/plugin"
+	"github.com/SemRels/semrel-api/sdk"
 )
 
-const pluginSchemaVersion = 1
+const (
+	pluginName          = "publisher-generic-http"
+	pluginSchemaVersion = 1
+)
+
+// version is set at build time via -ldflags "-X main.version=...".
+var version = "dev"
 
 func main() {
-	os.Exit(run(os.Stdout, os.Stderr, os.Getenv))
+	sdk.Serve(sdk.Plugin{
+		Name:           pluginName,
+		Version:        version,
+		SchemaVersion:  pluginSchemaVersion,
+		SupportsDryRun: true,
+		Publisher:      newPublisherServer(os.Stderr),
+	})
 }
 
 func run(stdout, stderr io.Writer, getenv func(string) string) int {
+	_, code := runPublish(stdout, stderr, getenv)
+	return code
+}
+
+// runPublish runs the publish logic and returns the URLs of the uploaded
+// artifacts (none in dry-run mode) and the exit code.
+func runPublish(stdout, stderr io.Writer, getenv func(string) string) ([]string, int) {
 	_, _ = fmt.Fprintf(stderr, "plugin_schema_version=%d\n", pluginSchemaVersion)
 
 	version := getenv("SEMREL_VERSION")
@@ -27,14 +47,14 @@ func run(stdout, stderr io.Writer, getenv func(string) string) int {
 	}
 	if version == "" {
 		_, _ = fmt.Fprintln(stderr, "publisher-generic-http: SEMREL_VERSION is required")
-		return 1
+		return nil, 1
 	}
 	version = strings.TrimPrefix(version, "v")
 
 	urlTemplate := strings.TrimSpace(getenv("SEMREL_PLUGIN_URL"))
 	if urlTemplate == "" {
 		_, _ = fmt.Fprintln(stderr, "publisher-generic-http: SEMREL_PLUGIN_URL is required")
-		return 1
+		return nil, 1
 	}
 
 	method := strings.ToUpper(strings.TrimSpace(getenv("SEMREL_PLUGIN_METHOD")))
@@ -45,13 +65,13 @@ func run(stdout, stderr io.Writer, getenv func(string) string) int {
 	artifacts, err := plugin.ParseArtifacts(getenv)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "publisher-generic-http:", err)
-		return 1
+		return nil, 1
 	}
 
 	headers, err := plugin.ParseHeaders(getenv)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "publisher-generic-http:", err)
-		return 1
+		return nil, 1
 	}
 
 	token := strings.TrimSpace(getenv("SEMREL_PLUGIN_TOKEN"))
@@ -63,6 +83,7 @@ func run(stdout, stderr io.Writer, getenv func(string) string) int {
 		_, _ = fmt.Fprintln(stderr, "[dry-run] publisher-generic-http: would need SEMREL_PLUGIN_TOKEN to publish")
 	}
 
+	var published []string
 	for _, artifact := range artifacts {
 		resolvedURL := plugin.ResolveURL(urlTemplate, version, artifact)
 		if dryRun {
@@ -73,19 +94,20 @@ func run(stdout, stderr io.Writer, getenv func(string) string) int {
 
 		if err := plugin.UploadArtifact(client, method, resolvedURL, headers, token, artifact); err != nil {
 			_, _ = fmt.Fprintf(stderr, "publisher-generic-http: upload %s failed: %v\n", artifact, err)
-			return 1
+			return nil, 1
 		}
 
 		_, _ = fmt.Fprintf(stdout, "publisher-generic-http: uploaded %s to %s\n", artifact, resolvedURL)
+		published = append(published, resolvedURL)
 	}
 
 	if dryRun {
 		_, _ = fmt.Fprintf(stdout, "publisher-generic-http: [dry-run] publication plan ready for version %s\n", version)
-		return 0
+		return nil, 0
 	}
 
 	_, _ = fmt.Fprintf(stdout, "publisher-generic-http: published %d artifact(s)\n", len(artifacts))
-	return 0
+	return published, 0
 }
 
 const httpMethodPut = "PUT"
