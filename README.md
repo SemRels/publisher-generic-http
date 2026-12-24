@@ -9,12 +9,23 @@
 Generic HTTP publisher plugin for semrel. It uploads release artifacts to custom
 endpoints via HTTP PUT/POST.
 
+## Protocol
+
+This plugin speaks only the semrel gRPC plugin protocol
+([ADR-001](https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md),
+hashicorp/go-plugin) and implements the `PublisherPlugin` service. It requires
+semrel 0.33.0 or later; the legacy
+env/stdout/exit-code protocol is no longer supported.
+
+Running the binary directly prints a hint and exits with code `2`;
+`--version` prints the plugin name and version. `Publish` returns the URLs of
+the uploaded artifacts in `published`.
+
 ## Repository Layout
 
 ```text
-cmd/plugin/              Plugin entry point
+cmd/plugin/              Plugin entry point and gRPC PublisherPlugin server
 internal/plugin/         Business logic scaffold
-internal/grpc/           gRPC transport scaffold
 proto/v1                 Symlink to the SemRel protobuf contract
 .github/workflows/       CI, release, and security automation
 ```
@@ -39,6 +50,14 @@ go build ./cmd/plugin
 go test ./...
 ```
 
+Call the built plugin through semrel instead of running the binary directly:
+
+```bash
+semrel plugin call ./plugin --phase release --version 1.2.3 --dry-run \
+  --arg 'url=https://uploads.example.com/releases/{version}/{artifact}' \
+  --arg artifacts=dist/myapp-linux-amd64
+```
+
 ## Configuration
 
 Configure in `.semrel.yaml`:
@@ -57,9 +76,9 @@ plugins:
 ## Options
 
 Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
-passes each entry to the plugin as the environment variable shown in the table,
-so you can also set that variable directly (for example in your CI environment)
-instead of using `args`.
+passes `args` to the plugin in the gRPC release context. You can also set the
+environment variable shown in the table directly (for example as a CI secret);
+`args` take precedence over the environment variable.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -71,12 +90,12 @@ instead of using `args`.
 | `artifacts_json` | `SEMREL_PLUGIN_ARTIFACTS_JSON` | Optional | JSON array of artifacts, used as a fallback for `artifacts`. | None |
 | `artifact` | `SEMREL_PLUGIN_ARTIFACT` | Optional | Single artifact, used as a fallback. | None |
 
-Release context:
+Release context (from the gRPC request, never from the process environment):
 
-| Variable | Description |
+| Field | Description |
 | --- | --- |
-| `SEMREL_VERSION` / `SEMREL_NEXT_VERSION` | Required release version. |
-| `SEMREL_DRY_RUN` | Whether semrel is running in dry-run mode. |
+| `version` / `next_version` | Required release version. |
+| `dry_run` | Report the upload plan without sending requests. |
 
 ## License
 
